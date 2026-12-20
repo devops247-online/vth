@@ -8,13 +8,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func storeCmd() *cobra.Command {
+func storeCmd(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "store",
 		Short: "Store a token read from stdin for $VAULT_ADDR (Vault token-helper contract)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			b, err := openBackend()
+			b, err := opts.openBackend()
 			if err != nil {
 				return err
 			}

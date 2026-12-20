@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func listCmd() *cobra.Command {
+func listCmd(opts *options) *cobra.Command {
 	var extended bool
 	c := &cobra.Command{
 		Use:     "list",
@@ -17,7 +17,7 @@ func listCmd() *cobra.Command {
 		Short:   "List Vault addresses that have a stored token",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			b, err := openBackend()
+			b, err := opts.openBackend()
 			if err != nil {
 				return err
 			}

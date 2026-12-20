@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/devops247-online/vth/internal/store"
@@ -118,4 +119,21 @@ func TestBackendsReportsBrokenKeyring(t *testing.T) {
 	if !strings.Contains(run(t, "", "doctor"), "[x]  os") {
 		t.Fatal("doctor does not report the broken keyring")
 	}
+}
+
+// TestRootCommandsDoNotShareState: each rootCmd owns its options, so two CLIs
+// built in one process (tests, embedding) never see each other's --backend.
+func TestRootCommandsDoNotShareState(t *testing.T) {
+	var wg sync.WaitGroup
+	for _, kind := range []string{"os", "pass", "os", "pass"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			out, _ := runErr("", "--backend="+kind, "backends")
+			if !strings.Contains(out, "(--backend="+kind+")") {
+				t.Errorf("--backend=%s run reported:\n%s", kind, out)
+			}
+		}()
+	}
+	wg.Wait()
 }

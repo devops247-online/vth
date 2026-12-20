@@ -7,13 +7,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func eraseCmd() *cobra.Command {
+func eraseCmd(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "erase",
 		Short: "Erase the stored token for $VAULT_ADDR (Vault token-helper contract)",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			b, err := openBackend()
+			b, err := opts.openBackend()
 			if err != nil {
 				return err
 			}

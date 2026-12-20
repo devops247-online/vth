@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func doctorCmd() *cobra.Command {
+func doctorCmd(opts *options) *cobra.Command {
 	return &cobra.Command{
 		Use:   "doctor",
 		Short: "Diagnose the environment and backend availability",
@@ -28,7 +28,7 @@ func doctorCmd() *cobra.Command {
 			}
 
 			fmt.Fprintln(out)
-			printBackends(out)
+			printBackends(out, opts)
 			return nil
 		},
 	}

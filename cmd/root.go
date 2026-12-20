@@ -14,7 +14,15 @@ import (
 // Version is the binary version, overridden at build time via -ldflags.
 var Version = "dev"
 
-var flagBackend string
+// options holds one CLI instance's flags, so separate root commands never
+// share state.
+type options struct {
+	backend string
+}
+
+func (o *options) openBackend() (store.Backend, error) {
+	return store.Open(o.backend)
+}
 
 func rootCmd() *cobra.Command {
 	root := &cobra.Command{
@@ -27,11 +35,12 @@ func rootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.PersistentFlags().StringVar(&flagBackend, "backend", envOr("VTH_BACKEND", store.KindAuto),
+	opts := &options{}
+	root.PersistentFlags().StringVar(&opts.backend, "backend", envOr("VTH_BACKEND", store.KindAuto),
 		"storage backend: auto|os|file|pass")
 	root.AddCommand(
-		getCmd(), storeCmd(), eraseCmd(),
-		enableCmd(), listCmd(), backendsCmd(), doctorCmd(), versionCmd(),
+		getCmd(opts), storeCmd(opts), eraseCmd(opts),
+		enableCmd(), listCmd(opts), backendsCmd(opts), doctorCmd(opts), versionCmd(),
 	)
 	return root
 }
@@ -50,10 +59,6 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
-}
-
-func openBackend() (store.Backend, error) {
-	return store.Open(flagBackend)
 }
 
 // errNoAddr means VAULT_ADDR is empty in the helper's environment. Vault does
