@@ -2,8 +2,10 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/devops247-online/vth/internal/store"
 	"github.com/spf13/cobra"
@@ -54,7 +56,17 @@ func openBackend() (store.Backend, error) {
 	return store.Open(flagBackend)
 }
 
+// errNoAddr means VAULT_ADDR is empty in the helper's environment. Vault does
+// not pass an address given with -address to token helpers, so vth cannot tell
+// which server the token belongs to and must not guess.
+var errNoAddr = errors.New("VAULT_ADDR is not set: vth keys tokens by VAULT_ADDR, " +
+	"and vault does not pass the -address flag to token helpers; export VAULT_ADDR instead")
+
 // currentKey derives the storage key from the ambient Vault environment.
 func currentKey() (string, error) {
-	return store.NormalizeAddr(os.Getenv("VAULT_ADDR"), os.Getenv("VAULT_NAMESPACE"))
+	addr := os.Getenv("VAULT_ADDR")
+	if strings.TrimSpace(addr) == "" {
+		return "", errNoAddr
+	}
+	return store.NormalizeAddr(addr, os.Getenv("VAULT_NAMESPACE"))
 }

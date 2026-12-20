@@ -18,12 +18,14 @@ func doctorCmd() *cobra.Command {
 
 			addr := os.Getenv("VAULT_ADDR")
 			if addr == "" {
-				addr = store.DefaultAddr + " (default; VAULT_ADDR unset)"
+				addr = "- (unset)"
 			}
 			fmt.Fprintf(out, "VAULT_ADDR:      %s\n", addr)
 			fmt.Fprintf(out, "VAULT_NAMESPACE: %s\n", envOrDash("VAULT_NAMESPACE"))
 			if key, err := currentKey(); err == nil {
 				fmt.Fprintf(out, "storage key:     %s\n", key)
+			} else {
+				fmt.Fprintf(out, "storage key:     WARNING %v\n", err)
 			}
 
 			fmt.Fprintln(out, "\nbackends:")

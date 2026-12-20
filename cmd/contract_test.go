@@ -61,3 +61,43 @@ func TestContractRoundTrip(t *testing.T) {
 		t.Fatalf("a should survive b erase, got %q", got)
 	}
 }
+
+// runErr executes the CLI and returns its output and error.
+func runErr(stdin string, args ...string) (string, error) {
+	c := rootCmd()
+	var out bytes.Buffer
+	c.SetOut(&out)
+	c.SetErr(&out)
+	c.SetArgs(args)
+	c.SetIn(strings.NewReader(stdin))
+	err := c.Execute()
+	return out.String(), err
+}
+
+// TestContractWithoutVaultAddr covers `vault -address=...`, which does not
+// pass the address to token helpers: VAULT_ADDR is empty in their env.
+func TestContractWithoutVaultAddr(t *testing.T) {
+	t.Setenv("VTH_BACKEND", store.KindFile)
+	t.Setenv(store.EnvFilePassphrase, "pw")
+	t.Setenv(store.EnvFilePath, filepath.Join(t.TempDir(), "s.enc"))
+
+	// A token stored earlier for the default address must never be handed
+	// to a server chosen with -address.
+	t.Setenv("VAULT_ADDR", store.DefaultAddr)
+	run(t, "default-token", "store")
+	t.Setenv("VAULT_ADDR", "")
+
+	if _, err := runErr("tok", "store"); err == nil || !strings.Contains(err.Error(), "VAULT_ADDR") {
+		t.Fatalf("store without VAULT_ADDR: want an error naming VAULT_ADDR, got %v", err)
+	}
+	if out, err := runErr("", "get"); err != nil || out != "" {
+		t.Fatalf("get without VAULT_ADDR = %q, %v; want empty output, exit 0", out, err)
+	}
+	if _, err := runErr("", "erase"); err != nil {
+		t.Fatalf("erase without VAULT_ADDR: %v", err)
+	}
+	t.Setenv("VAULT_ADDR", store.DefaultAddr)
+	if got := run(t, "", "get"); got != "default-token" {
+		t.Fatalf("erase without VAULT_ADDR touched the default entry: get = %q", got)
+	}
+}

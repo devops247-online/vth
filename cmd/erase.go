@@ -18,6 +18,9 @@ func eraseCmd() *cobra.Command {
 				return err
 			}
 			key, err := currentKey()
+			if errors.Is(err, errNoAddr) {
+				return nil // unknown server: nothing to erase
+			}
 			if err != nil {
 				return err
 			}

@@ -65,6 +65,13 @@ trailing slash dropped. When `VAULT_NAMESPACE` is set, `#<namespace>` is appende
 
 On macOS you can inspect entries with `security find-generic-password -s vth`.
 
+### Always set `VAULT_ADDR`
+
+Vault does not pass an address given with `-address` to token helpers, so vth only
+knows the server from `VAULT_ADDR`. When it is empty, vth refuses to store a token
+(`vault login` fails with a clear error) and hands out none, rather than guessing and
+mixing up tokens of different servers. Export `VAULT_ADDR` instead of using `-address`.
+
 ## Status
 
 v0.1: macOS — GA; Linux / Windows — beta.

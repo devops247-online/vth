@@ -19,6 +19,9 @@ func getCmd() *cobra.Command {
 				return err
 			}
 			key, err := currentKey()
+			if errors.Is(err, errNoAddr) {
+				return nil // unknown server: hand out no token
+			}
 			if err != nil {
 				return err
 			}
