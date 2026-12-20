@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"os/exec"
@@ -29,17 +30,62 @@ func (passBackend) Name() string { return "pass (GPG)" }
 
 func passEntry(key string) string { return passPrefix + "/" + url.QueryEscape(key) }
 
-func (passBackend) Get(key string) (string, error) {
+// passStoreDir is the password store root, as `pass` itself resolves it.
+func passStoreDir() (string, error) {
+	if dir := os.Getenv("PASSWORD_STORE_DIR"); dir != "" {
+		return dir, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".password-store"), nil
+}
+
+// passExists reports whether the entry for key is in the store. Checking the
+// file lets vth tell "no token" apart from a failing gpg or pass.
+func passExists(key string) (bool, error) {
+	dir, err := passStoreDir()
+	if err != nil {
+		return false, err
+	}
+	_, err = os.Stat(filepath.Join(dir, passEntry(key)+".gpg"))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// runPass runs `pass args...` with stdin, returning stdout; a failure carries
+// pass's own stderr (gpg-agent locked, no secret key, ...).
+func runPass(stdin string, args ...string) (string, error) {
 	var out, errb bytes.Buffer
-	cmd := exec.Command("pass", "show", passEntry(key))
+	cmd := exec.Command("pass", args...)
+	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Stdout = &out
 	cmd.Stderr = &errb
 	if err := cmd.Run(); err != nil {
-		// `pass` exits non-zero when the entry does not exist.
+		if msg := strings.TrimSpace(errb.String()); msg != "" {
+			return "", fmt.Errorf("pass %s: %w: %s", args[0], err, msg)
+		}
+		return "", fmt.Errorf("pass %s: %w", args[0], err)
+	}
+	return out.String(), nil
+}
+
+func (passBackend) Get(key string) (string, error) {
+	ok, err := passExists(key)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
 		return "", ErrNotFound
 	}
+	s, err := runPass("", "show", passEntry(key))
+	if err != nil {
+		return "", err
+	}
 	// The secret is the first line of the entry.
-	s := out.String()
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
 		s = s[:i]
 	}
@@ -47,29 +93,26 @@ func (passBackend) Get(key string) (string, error) {
 }
 
 func (passBackend) Set(key, value string) error {
-	cmd := exec.Command("pass", "insert", "-m", "-f", passEntry(key))
-	cmd.Stdin = strings.NewReader(value + "\n")
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	_, err := runPass(value+"\n", "insert", "-m", "-f", passEntry(key))
+	return err
 }
 
-func (p passBackend) Delete(key string) error {
-	if _, err := p.Get(key); errors.Is(err, ErrNotFound) {
+func (passBackend) Delete(key string) error {
+	ok, err := passExists(key)
+	if err != nil {
+		return err
+	}
+	if !ok {
 		return ErrNotFound
 	}
-	cmd := exec.Command("pass", "rm", "-f", passEntry(key))
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	_, err = runPass("", "rm", "-f", passEntry(key))
+	return err
 }
 
 func (passBackend) List() ([]string, error) {
-	dir := os.Getenv("PASSWORD_STORE_DIR")
-	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, err
-		}
-		dir = filepath.Join(home, ".password-store")
+	dir, err := passStoreDir()
+	if err != nil {
+		return nil, err
 	}
 	entries, err := os.ReadDir(filepath.Join(dir, passPrefix))
 	if errors.Is(err, os.ErrNotExist) {
