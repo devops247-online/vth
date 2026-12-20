@@ -68,8 +68,11 @@ func TestCommandErrors(t *testing.T) {
 
 func TestListEmptyAndExtended(t *testing.T) {
 	useFileBackend(t)
-	if got := run(t, "", "list"); got != "no stored tokens\n" {
-		t.Fatalf("empty list = %q", got)
+	// stdout carries only keys, so `vth list | while read key` stays safe; the
+	// human-readable note goes to stderr.
+	var stdout, stderr bytes.Buffer
+	if code := Execute([]string{"list"}, &stdout, &stderr); code != 0 || stdout.Len() != 0 || stderr.String() != "no stored tokens\n" {
+		t.Fatalf("empty list: code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +119,9 @@ func TestEnableWritesVaultConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	exe, _ := os.Executable()
-	if want := `token_helper = "` + helperPath(exe) + `"`; !strings.Contains(string(data), want) {
+	// The path is an HCL string: Windows backslashes are escaped.
+	quoted := strings.ReplaceAll(helperPath(exe), `\`, `\\`)
+	if want := `token_helper = "` + quoted + `"`; !strings.Contains(string(data), want) {
 		t.Fatalf("config = %q, want %q", data, want)
 	}
 	if !strings.Contains(out, cfg) {
@@ -141,5 +146,22 @@ func TestDoctorWithoutNamespace(t *testing.T) {
 	t.Setenv("VTH_BACKEND", "bogus")
 	if out := run(t, "", "--backend=bogus", "doctor"); !strings.Contains(out, "active backend (--backend=bogus): ERROR") {
 		t.Fatalf("doctor with a bad backend:\n%s", out)
+	}
+}
+
+// TestErrorPrefixOnce: Execute adds the "vth:" prefix, so backend errors must
+// not carry their own, or the user sees "vth: vth: ...".
+func TestErrorPrefixOnce(t *testing.T) {
+	useFileBackend(t)
+	t.Setenv("VAULT_ADDR", "https://vault-a:8200")
+	run(t, "tok", "store")
+	t.Setenv(store.EnvFilePassphrase, "wrong")
+
+	var out, errb bytes.Buffer
+	if code := Execute([]string{"get"}, &out, &errb); code != 1 {
+		t.Fatalf("get with a wrong passphrase: code %d", code)
+	}
+	if got := errb.String(); strings.Count(got, "vth:") != 1 || !strings.Contains(got, "wrong passphrase") {
+		t.Fatalf("stderr = %q, want one vth: prefix", got)
 	}
 }

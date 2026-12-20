@@ -45,6 +45,21 @@ export VAULT_ADDR=https://vault-a.example.com
 vault token lookup                           # no login needed
 ```
 
+## Usage guide
+
+**[docs/USAGE.md](docs/USAGE.md)** walks through real scenarios with copy-paste examples:
+
+- [several Vault servers](docs/USAGE.md#several-vault-servers) at once, per-project
+  addresses with direnv, [namespaces](docs/USAGE.md#namespaces-vault-enterprise-hcp-vault-dedicated)
+  and servers behind a gateway path;
+- [every login method](docs/USAGE.md#login-methods) (OIDC, userpass + MFA, LDAP, GitHub, token);
+- [Terraform, consul-template, Ansible, curl](docs/USAGE.md#tools-that-do-not-use-token-helpers)
+  and other tools that read only `VAULT_TOKEN`, via `vth exec`;
+- [macOS, Linux desktop, headless servers, pass, Windows and WSL](docs/USAGE.md#storage-backends-by-platform);
+- [migrating from `~/.vault-token`](docs/USAGE.md#migrating-to-vth),
+  [troubleshooting](docs/USAGE.md#troubleshooting) and the
+  [security model](docs/USAGE.md#security-model).
+
 ## Commands
 
 | Command | Description |
@@ -72,17 +87,8 @@ shows which backends actually work.
 | `file` | `$VTH_FILE_PATH` (default `<config dir>/vth/store.enc`) | NaCl secretbox + scrypt; needs `VTH_FILE_PASSPHRASE`. For headless servers / CI |
 | `pass` | `pass` store under `vth/` | GPG-encrypted, git-syncable; needs the `pass` CLI |
 
-### WSL
-
-WSL usually has no running Secret Service, so the `os` backend is unavailable there
-(`vth backends` shows why). Two options:
-
-- **Windows Credential Manager** via the Windows build: point vault in WSL at `vth.exe`
-  (`token_helper = "/mnt/c/path/to/vth.exe"` in `~/.vault`). Windows processes only see
-  the variables listed in `WSLENV`, so pass the Vault ones through:
-  `export WSLENV="VAULT_ADDR/u:VAULT_NAMESPACE/u:$WSLENV"`.
-- **Encrypted file** inside WSL: set `VTH_FILE_PASSPHRASE` (and optionally
-  `VTH_FILE_PATH`); `auto` then falls back to the file backend.
+Platform notes (Linux Secret Service, headless servers, Windows, WSL) are in the
+[usage guide](docs/USAGE.md#storage-backends-by-platform).
 
 ### Storage key
 

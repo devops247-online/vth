@@ -27,7 +27,8 @@ func listCmd(opts *options) *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if len(keys) == 0 {
-				fmt.Fprintln(out, "no stored tokens")
+				// stderr: stdout holds only keys, so scripts can pipe it.
+				fmt.Fprintln(cmd.ErrOrStderr(), "no stored tokens")
 				return nil
 			}
 			for _, k := range keys {

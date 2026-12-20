@@ -25,7 +25,7 @@ var tokenHelperRe = regexp.MustCompile(`(?m)^[ \t]*token_helper[ \t]*=.*$`)
 // rest of the file.
 func WriteTokenHelper(binPath string) error {
 	cfgPath := VaultConfigPath()
-	line := `token_helper = "` + binPath + `"`
+	line := `token_helper = ` + hclQuote(binPath)
 
 	existing, err := os.ReadFile(cfgPath)
 	if err != nil && !os.IsNotExist(err) {
@@ -34,7 +34,7 @@ func WriteTokenHelper(binPath string) error {
 
 	var content string
 	if tokenHelperRe.Match(existing) {
-		content = tokenHelperRe.ReplaceAllString(string(existing), line)
+		content = tokenHelperRe.ReplaceAllLiteralString(string(existing), line)
 	} else {
 		content = strings.TrimRight(string(existing), "\n")
 		if content != "" {
@@ -43,4 +43,10 @@ func WriteTokenHelper(binPath string) error {
 		content += line + "\n"
 	}
 	return os.WriteFile(cfgPath, []byte(content), 0o600)
+}
+
+// hclQuote returns s as an HCL string literal: vault parses ~/.vault as HCL,
+// where a raw Windows path such as C:\Users is an illegal escape.
+func hclQuote(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }

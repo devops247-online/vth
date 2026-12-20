@@ -69,7 +69,7 @@ func (f *fileBackend) load() (map[string]string, error) {
 		return nil, err
 	}
 	if len(data) < saltLen+nonceLen+secretbox.Overhead {
-		return nil, errors.New("vth: store file is corrupt or truncated")
+		return nil, errors.New("store file is corrupt or truncated")
 	}
 	var salt [saltLen]byte
 	var nonce [nonceLen]byte
@@ -81,7 +81,7 @@ func (f *fileBackend) load() (map[string]string, error) {
 	}
 	plain, ok := secretbox.Open(nil, data[saltLen+nonceLen:], &nonce, key)
 	if !ok {
-		return nil, errors.New("vth: cannot decrypt store (wrong passphrase?)")
+		return nil, errors.New("cannot decrypt store (wrong passphrase?)")
 	}
 	m := map[string]string{}
 	if err := json.Unmarshal(plain, &m); err != nil {
@@ -148,7 +148,7 @@ func (f *fileBackend) update(fn func(m map[string]string) error) error {
 	}
 	defer func() { _ = lf.Close() }()
 	if err := lockFile(lf); err != nil {
-		return fmt.Errorf("vth: lock store: %w", err)
+		return fmt.Errorf("lock store: %w", err)
 	}
 	defer unlockFile(lf) //nolint:errcheck // released on Close anyway
 
