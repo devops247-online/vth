@@ -69,6 +69,17 @@ On macOS you can inspect entries with `security find-generic-password -s vth`.
 
 v0.1: macOS — GA; Linux / Windows — beta.
 
+## Inspiration
+
+vth is inspired by [joemiller/vault-token-helper](https://github.com/joemiller/vault-token-helper)
+by Joe Miller: the idea of a token helper keyed by `VAULT_ADDR` with OS-keychain storage,
+and its command model (`enable`, `get`/`store`/`erase`, `list`, `backends`). vth is a new
+implementation written from scratch on current, actively maintained dependencies, and
+adds an encrypted-file backend, a `pass` backend, namespace-aware keys and `doctor`.
+
+Thanks also to [zalando/go-keyring](https://github.com/zalando/go-keyring), which powers
+the OS keychain backend.
+
 ## License
 
 MIT
