@@ -137,3 +137,30 @@ func TestRootCommandsDoNotShareState(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// TestDefaultAddrOptIn (joemiller PR#70): with VTH_DEFAULT_ADDR set, an empty
+// VAULT_ADDR means that address instead of an error.
+func TestDefaultAddrOptIn(t *testing.T) {
+	useFileBackend(t)
+	t.Setenv("VAULT_ADDR", "")
+	t.Setenv("VTH_DEFAULT_ADDR", "https://127.0.0.1:8200/")
+
+	run(t, "local-token", "store")
+	if got := run(t, "", "get"); got != "local-token" {
+		t.Fatalf("get with VTH_DEFAULT_ADDR = %q", got)
+	}
+	if out := run(t, "", "doctor"); !strings.Contains(out, "storage key:     https://127.0.0.1:8200 (VTH_DEFAULT_ADDR)") {
+		t.Fatalf("doctor does not show the default address:\n%s", out)
+	}
+	// An explicit VAULT_ADDR always wins.
+	t.Setenv("VAULT_ADDR", "https://vault-b:8200")
+	if got := run(t, "", "get"); got != "" {
+		t.Fatalf("VAULT_ADDR set: get = %q, want the vault-b token (none)", got)
+	}
+	run(t, "", "erase")
+	t.Setenv("VAULT_ADDR", "")
+	run(t, "", "erase")
+	if got := run(t, "", "get"); got != "" {
+		t.Fatalf("erase with VTH_DEFAULT_ADDR left %q", got)
+	}
+}

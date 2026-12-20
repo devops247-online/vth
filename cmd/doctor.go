@@ -22,6 +22,9 @@ func doctorCmd(opts *options) *cobra.Command {
 			fmt.Fprintf(out, "VAULT_ADDR:      %s\n", addr)
 			fmt.Fprintf(out, "VAULT_NAMESPACE: %s\n", envOrDash("VAULT_NAMESPACE"))
 			if key, err := currentKey(); err == nil {
+				if _, fromDefault := targetAddr(); fromDefault {
+					key += " (" + envDefaultAddr + ")"
+				}
 				fmt.Fprintf(out, "storage key:     %s\n", key)
 			} else {
 				fmt.Fprintf(out, "storage key:     WARNING %v\n", err)

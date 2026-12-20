@@ -71,12 +71,30 @@ func envOr(key, def string) string {
 // not pass an address given with -address to token helpers, so vth cannot tell
 // which server the token belongs to and must not guess.
 var errNoAddr = errors.New("VAULT_ADDR is not set: vth keys tokens by VAULT_ADDR, " +
-	"and vault does not pass the -address flag to token helpers; export VAULT_ADDR instead")
+	"and vault does not pass the -address flag to token helpers; export VAULT_ADDR " +
+	"(or opt in with VTH_DEFAULT_ADDR=<address>)")
+
+// envDefaultAddr opts in to an address used when VAULT_ADDR is empty, e.g.
+// for a local Vault at vault's default https://127.0.0.1:8200. Opting in
+// accepts that `vault -address=...` will also be filed under it.
+const envDefaultAddr = "VTH_DEFAULT_ADDR"
+
+// targetAddr returns the Vault address the helper is serving and whether it
+// came from VTH_DEFAULT_ADDR.
+func targetAddr() (addr string, fromDefault bool) {
+	if a := strings.TrimSpace(os.Getenv("VAULT_ADDR")); a != "" {
+		return a, false
+	}
+	if a := strings.TrimSpace(os.Getenv(envDefaultAddr)); a != "" {
+		return a, true
+	}
+	return "", false
+}
 
 // currentKey derives the storage key from the ambient Vault environment.
 func currentKey() (string, error) {
-	addr := os.Getenv("VAULT_ADDR")
-	if strings.TrimSpace(addr) == "" {
+	addr, _ := targetAddr()
+	if addr == "" {
 		return "", errNoAddr
 	}
 	return store.NormalizeAddr(addr, os.Getenv("VAULT_NAMESPACE"))

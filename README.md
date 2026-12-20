@@ -81,6 +81,11 @@ knows the server from `VAULT_ADDR`. When it is empty, vth refuses to store a tok
 (`vault login` fails with a clear error) and hands out none, rather than guessing and
 mixing up tokens of different servers. Export `VAULT_ADDR` instead of using `-address`.
 
+If you mostly talk to one Vault without exporting `VAULT_ADDR` (for example a local one
+at vault's default `https://127.0.0.1:8200`), opt in with `VTH_DEFAULT_ADDR=<address>`:
+an empty `VAULT_ADDR` then means that address. Note that `vault -address=...` calls are
+then filed under it too.
+
 ## Status
 
 v0.1: macOS — GA; Linux / Windows — beta.
