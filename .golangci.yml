@@ -1,0 +1,25 @@
+version: "2"
+linters:
+  enable:
+    - errorlint
+    - gosec
+    - misspell
+    - revive
+    - unconvert
+  settings:
+    errcheck:
+      # CLI output to stdout/stderr: a failed write has no meaningful recovery.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+    gosec:
+      excludes:
+        - G101 # env var *names*, not credentials
+        - G204 # `pass` args are fixed verbs + url-escaped keys
+        - G304 # reads the user's own config/store path by design
+        - G703 # writes the user's own ~/.vault by design
+formatters:
+  enable:
+    - gofmt
+    - goimports

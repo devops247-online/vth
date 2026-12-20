@@ -1,0 +1,32 @@
+package store
+
+import "testing"
+
+func TestNormalizeAddr(t *testing.T) {
+	cases := []struct{ addr, ns, want string }{
+		{"https://vault.example.com:8200", "", "https://vault.example.com:8200"},
+		{"https://Vault.Example.com:8200/", "", "https://vault.example.com:8200"},
+		{"https://vault:8200", "team/app", "https://vault:8200#team/app"},
+		{"http://127.0.0.1:8200/ui/", "", "http://127.0.0.1:8200"},
+		{"", "", DefaultAddr},
+		{"  https://vault:8200  ", "  ns  ", "https://vault:8200#ns"},
+	}
+	for _, c := range cases {
+		got, err := NormalizeAddr(c.addr, c.ns)
+		if err != nil {
+			t.Fatalf("NormalizeAddr(%q,%q): %v", c.addr, c.ns, err)
+		}
+		if got != c.want {
+			t.Errorf("NormalizeAddr(%q,%q) = %q, want %q", c.addr, c.ns, got, c.want)
+		}
+	}
+}
+
+func TestSplitKey(t *testing.T) {
+	if a, ns := SplitKey("https://vault:8200#team/app"); a != "https://vault:8200" || ns != "team/app" {
+		t.Fatalf("SplitKey ns case = %q,%q", a, ns)
+	}
+	if a, ns := SplitKey("https://vault:8200"); a != "https://vault:8200" || ns != "" {
+		t.Fatalf("SplitKey plain case = %q,%q", a, ns)
+	}
+}

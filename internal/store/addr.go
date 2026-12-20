@@ -1,0 +1,46 @@
+package store
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+)
+
+// DefaultAddr mirrors Vault's default when VAULT_ADDR is unset.
+const DefaultAddr = "https://127.0.0.1:8200"
+
+// NormalizeAddr canonicalizes a VAULT_ADDR into a stable storage key: it keeps
+// scheme + lowercased host[:port], drops any path/query/trailing slash, and
+// appends "#<namespace>" when a namespace is provided. The result is both the
+// storage key and a valid address usable for a Vault lookup.
+func NormalizeAddr(addr, namespace string) (string, error) {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		addr = DefaultAddr
+	}
+	u, err := url.Parse(addr)
+	if err != nil {
+		return "", fmt.Errorf("invalid VAULT_ADDR %q: %w", addr, err)
+	}
+	if u.Host == "" {
+		return "", fmt.Errorf("invalid VAULT_ADDR %q: missing scheme://host", addr)
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme == "" {
+		scheme = "https"
+	}
+	key := scheme + "://" + strings.ToLower(u.Host)
+	if ns := strings.Trim(strings.TrimSpace(namespace), "/"); ns != "" {
+		key += "#" + ns
+	}
+	return key, nil
+}
+
+// SplitKey separates a storage key into its address and namespace parts.
+// "https://vault:8200#team/app" -> ("https://vault:8200", "team/app").
+func SplitKey(key string) (addr, namespace string) {
+	if i := strings.IndexByte(key, '#'); i >= 0 {
+		return key[:i], key[i+1:]
+	}
+	return key, ""
+}

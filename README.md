@@ -1,0 +1,74 @@
+# vth — Vault Token Helper
+
+`vth` is a [HashiCorp Vault token helper](https://developer.hashicorp.com/vault/docs/commands/token-helper)
+that stores **one token per `VAULT_ADDR`** in your OS keychain.
+
+Log in once (MFA included) and reuse that token in every shell, terminal tab and
+pane — for **several Vault servers at the same time**. Switching servers is just
+changing `VAULT_ADDR`.
+
+Why: the default `~/.vault-token` holds a single token that is not keyed by address,
+so logging in to Vault B overwrites Vault A. TOTP passcodes are single-use, so
+re-logging in every tab means waiting for a new code each time.
+
+## Install
+
+```sh
+brew install devops247-online/tap/vth
+# or
+go install github.com/devops247-online/vth@latest
+```
+
+## Setup
+
+```sh
+vth enable            # writes token_helper = "/path/to/vth" to ~/.vault
+unset VAULT_TOKEN     # an exported VAULT_TOKEN always wins over any token helper
+```
+
+Then use Vault as usual:
+
+```sh
+export VAULT_ADDR=https://vault-a.example.com
+vault login -method=userpass username=me     # password + MFA once
+# any other tab:
+export VAULT_ADDR=https://vault-a.example.com
+vault token lookup                           # no login needed
+```
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `vth enable` | Configure Vault to use vth (`~/.vault`, or `$VAULT_CONFIG_PATH`) |
+| `vth get` / `store` / `erase` | Token-helper contract, invoked by the `vault` CLI |
+| `vth list [-e]` | Stored Vault addresses; `-e` looks up validity, TTL, renewability |
+| `vth backends` | Available storage backends and the active one |
+| `vth doctor` | Diagnose environment, storage key and backend availability |
+| `vth version` | Print version |
+
+## Storage backends
+
+Select with `--backend` or `VTH_BACKEND` (default `auto`).
+
+| Backend | Where | Notes |
+|---|---|---|
+| `os` (default) | macOS Keychain, Linux Secret Service, Windows Credential Manager | via `zalando/go-keyring`, no cgo |
+| `file` | `$VTH_FILE_PATH` (default `<config dir>/vth/store.enc`) | NaCl secretbox + scrypt; needs `VTH_FILE_PASSPHRASE`. For headless servers / CI |
+| `pass` | `pass` store under `vth/` | GPG-encrypted, git-syncable; needs the `pass` CLI |
+
+### Storage key
+
+The key is the normalized `VAULT_ADDR`: scheme + lowercased host[:port], with the path and
+trailing slash dropped. When `VAULT_NAMESPACE` is set, `#<namespace>` is appended, e.g.
+`https://vault.example.com:8200#team/app`.
+
+On macOS you can inspect entries with `security find-generic-password -s vth`.
+
+## Status
+
+v0.1: macOS — GA; Linux / Windows — beta.
+
+## License
+
+MIT

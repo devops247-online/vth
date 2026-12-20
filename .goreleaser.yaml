@@ -1,0 +1,88 @@
+# GoReleaser configuration. Run locally without publishing:
+#   goreleaser release --snapshot --clean
+# The Homebrew formula is built from source and published by
+# .github/workflows/release.yml (see packaging/homebrew/vth.rb.tmpl).
+version: 2
+
+project_name: vth
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: vth
+    main: .
+    binary: vth
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/devops247-online/vth/cmd.Version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+nfpms:
+  - package_name: vth
+    homepage: https://github.com/devops247-online/vth
+    description: Vault token helper with multi-Vault, OS-keychain storage
+    license: MIT
+    maintainer: devops247-online
+    formats: [deb, rpm]
+
+changelog:
+  use: github
+  sort: asc
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 1
+    - title: Other changes
+      order: 999
+  filters:
+    exclude:
+      - '^docs(\(.+\))?:'
+      - '^test(\(.+\))?:'
+      - '^ci(\(.+\))?:'
+      - '^chore(\(.+\))?:'
+
+release:
+  github:
+    owner: devops247-online
+    name: vth
+  prerelease: auto
+  footer: |
+    ## Install
+
+    ```sh
+    brew install devops247-online/tap/vth
+    go install github.com/devops247-online/vth@{{ .Tag }}
+    ```
+
+    Verify a downloaded archive:
+
+    ```sh
+    gh attestation verify vth_{{ .Version }}_<os>_<arch>.tar.gz -R devops247-online/vth
+    ```
