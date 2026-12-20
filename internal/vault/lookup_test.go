@@ -44,3 +44,23 @@ func TestLookup(t *testing.T) {
 		t.Fatalf("unreachable = %+v", st)
 	}
 }
+
+// TestLookupIgnoresAmbientNamespace: a key stored without a namespace must be
+// checked in the root namespace even if VAULT_NAMESPACE is set in the shell.
+func TestLookupIgnoresAmbientNamespace(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("X-Vault-Namespace")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":{"ttl":60,"renewable":false}}`))
+	}))
+	defer srv.Close()
+
+	t.Setenv("VAULT_NAMESPACE", "other-team")
+	if st := Lookup(srv.URL, "", "tok"); !st.Valid {
+		t.Fatalf("lookup = %+v", st)
+	}
+	if got != "" {
+		t.Fatalf("namespace header = %q, want none", got)
+	}
+}

@@ -31,8 +31,12 @@ func Lookup(addr, namespace, token string) Status {
 		return Status{Err: err.Error()}
 	}
 	client.SetToken(token)
+	// The namespace comes from the storage key only: NewClient also reads
+	// VAULT_NAMESPACE from the shell, which may belong to another server.
 	if namespace != "" {
 		client.SetNamespace(namespace)
+	} else {
+		client.ClearNamespace()
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
