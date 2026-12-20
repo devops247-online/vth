@@ -23,7 +23,11 @@ jobs:
         os:
           - { label: ubuntu, runner: ubuntu-26.04 }
           - { label: macos, runner: macos-26 }
+          - { label: windows, runner: windows-2025 }
     runs-on: ${{ matrix.os.runner }}
+    defaults:
+      run:
+        shell: bash  # Git Bash on Windows: same scripts and /dev/null everywhere
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -32,9 +36,12 @@ jobs:
       - name: go vet
         run: go vet ./...
       - name: go test
-        run: go test -race ./...
+        # -race needs cgo and a C toolchain; Windows runs the plain suite, which
+        # still exercises the Windows-only code (LockFileEx, cmd.exe, Windows paths).
+        run: go test ${{ matrix.os.label != 'windows' && '-race' || '' }} ./...
       - name: coverage of internal packages is at least 80%
-        shell: bash
+        # The pass backend tests need a POSIX shell, so Windows reports less.
+        if: matrix.os.label != 'windows'
         run: |
           go test -coverprofile=internal.out ./internal/... > /dev/null
           total=$(go tool cover -func=internal.out | awk '/^total:/ {sub("%", "", $3); print $3}')

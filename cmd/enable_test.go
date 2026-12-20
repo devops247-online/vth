@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -11,7 +12,12 @@ import (
 // `brew upgrade` deletes. The PATH entry pointing at the same file survives.
 func TestHelperPathPrefersStablePathEntry(t *testing.T) {
 	root := t.TempDir()
-	target := filepath.Join(root, "Cellar", "vth", "0.1.0", "bin", "vth")
+	// exec.LookPath only finds executables with a PATHEXT extension on Windows.
+	name := "vth"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	target := filepath.Join(root, "Cellar", "vth", "0.1.0", "bin", name)
 	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +28,7 @@ func TestHelperPathPrefersStablePathEntry(t *testing.T) {
 	if err := os.MkdirAll(bin, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(bin, "vth")
+	link := filepath.Join(bin, name)
 	if err := os.Symlink(target, link); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
@@ -37,7 +43,7 @@ func TestHelperPathPrefersStablePathEntry(t *testing.T) {
 	if err := os.MkdirAll(other, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(other, "vth"), []byte("#!/bin/sh\n# other\n"), 0o755); err != nil { //nolint:gosec // must be executable
+	if err := os.WriteFile(filepath.Join(other, name), []byte("#!/bin/sh\n# other\n"), 0o755); err != nil { //nolint:gosec // must be executable
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", other)
