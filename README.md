@@ -47,7 +47,9 @@ vault token lookup                           # no login needed
 |---|---|
 | `vth enable` | Configure Vault to use vth (`~/.vault`, or `$VAULT_CONFIG_PATH`) |
 | `vth get` / `store` / `erase` | Token-helper contract, invoked by the `vault` CLI |
-| `vth list [-e]` | Stored Vault addresses; `-e` looks up validity, TTL, renewability |
+| `vth list [-e]` | Stored Vault addresses; `-e` looks up validity, TTL, expiry, renewability |
+| `vth exec -- <cmd>` | Run a tool that ignores token helpers with `VAULT_ADDR`/`VAULT_TOKEN` set; exits with its code |
+| `vth env` | Print `export VAULT_ADDR=… VAULT_TOKEN=…` for `eval "$(vth env)"` (prefer `exec`) |
 | `vth backends` | Available storage backends and the active one |
 | `vth doctor` | Diagnose environment, storage key and backend availability |
 | `vth version` | Print version |

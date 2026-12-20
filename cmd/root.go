@@ -42,6 +42,7 @@ func rootCmd() *cobra.Command {
 	root.AddCommand(
 		getCmd(opts), storeCmd(opts), eraseCmd(opts),
 		enableCmd(), listCmd(opts), backendsCmd(opts), doctorCmd(opts), versionCmd(),
+		execCmd(opts), envCmd(opts),
 	)
 	return root
 }
@@ -54,6 +55,10 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	if err := root.Execute(); err != nil {
+		var ec exitCodeError
+		if errors.As(err, &ec) {
+			return ec.code // the child already reported its own failure
+		}
 		fmt.Fprintln(stderr, "vth:", err)
 		return 1
 	}
