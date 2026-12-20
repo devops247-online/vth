@@ -68,8 +68,11 @@ func TestCommandErrors(t *testing.T) {
 
 func TestListEmptyAndExtended(t *testing.T) {
 	useFileBackend(t)
-	if got := run(t, "", "list"); got != "no stored tokens\n" {
-		t.Fatalf("empty list = %q", got)
+	// stdout carries only keys, so `vth list | while read key` stays safe; the
+	// human-readable note goes to stderr.
+	var stdout, stderr bytes.Buffer
+	if code := Execute([]string{"list"}, &stdout, &stderr); code != 0 || stdout.Len() != 0 || stderr.String() != "no stored tokens\n" {
+		t.Fatalf("empty list: code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
