@@ -49,7 +49,10 @@ vault token lookup                           # no login needed
 
 ## Storage backends
 
-Select with `--backend` or `VTH_BACKEND` (default `auto`).
+Select with `--backend` or `VTH_BACKEND` (default `auto`). `auto` uses the OS keychain;
+when `VTH_FILE_PASSPHRASE` is set and the keychain does not answer (for example a headless
+Linux box without Secret Service), it falls back to the encrypted file. `vth backends`
+shows which backends actually work.
 
 | Backend | Where | Notes |
 |---|---|---|

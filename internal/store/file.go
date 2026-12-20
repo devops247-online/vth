@@ -203,3 +203,9 @@ func (f *fileBackend) List() ([]string, error) {
 	sort.Strings(keys)
 	return keys, nil
 }
+
+// probe checks that the store, if present, decrypts with the passphrase.
+func (f *fileBackend) probe() error {
+	_, err := f.load()
+	return err
+}

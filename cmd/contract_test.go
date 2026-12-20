@@ -2,11 +2,13 @@ package cmd
 
 import (
 	"bytes"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/devops247-online/vth/internal/store"
+	"github.com/zalando/go-keyring"
 )
 
 // run executes the CLI with args (and optional stdin), returning combined output.
@@ -99,5 +101,21 @@ func TestContractWithoutVaultAddr(t *testing.T) {
 	t.Setenv("VAULT_ADDR", store.DefaultAddr)
 	if got := run(t, "", "get"); got != "default-token" {
 		t.Fatalf("erase without VAULT_ADDR touched the default entry: get = %q", got)
+	}
+}
+
+// TestBackendsReportsBrokenKeyring: a keyring that does not answer must show
+// as unavailable, not [ok].
+func TestBackendsReportsBrokenKeyring(t *testing.T) {
+	keyring.MockInitWithError(errors.New("dbus: no session bus"))
+	defer keyring.MockInit()
+	t.Setenv(store.EnvFilePassphrase, "")
+
+	out := run(t, "", "backends")
+	if !strings.Contains(out, "[x]  os") || !strings.Contains(out, "no session bus") {
+		t.Fatalf("backends with a broken keyring:\n%s", out)
+	}
+	if !strings.Contains(run(t, "", "doctor"), "[x]  os") {
+		t.Fatal("doctor does not report the broken keyring")
 	}
 }

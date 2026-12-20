@@ -9,6 +9,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"os"
 	"runtime"
 )
 
@@ -46,7 +47,7 @@ const (
 func Open(kind string) (Backend, error) {
 	switch kind {
 	case "", KindAuto:
-		return osKeyring{}, nil
+		return openAuto()
 	case KindOS, "keychain", "keyring", "wincred", "secret-service":
 		return osKeyring{}, nil
 	case KindFile:
@@ -56,6 +57,30 @@ func Open(kind string) (Backend, error) {
 	default:
 		return nil, fmt.Errorf("unknown backend %q (want auto|os|file|pass)", kind)
 	}
+}
+
+// Kinds lists the concrete backends in the order auto prefers them.
+var Kinds = []string{KindOS, KindFile, KindPass}
+
+// openAuto picks the OS keyring. Only when the encrypted-file backend is
+// configured (VTH_FILE_PASSPHRASE set) does it probe the keyring and fall back
+// to the file, e.g. on a headless Linux box without Secret Service; otherwise
+// it adds no probe to every `vault` command.
+func openAuto() (Backend, error) {
+	osb := osKeyring{}
+	if os.Getenv(EnvFilePassphrase) == "" || Probe(osb) == nil {
+		return osb, nil
+	}
+	return newFileBackend()
+}
+
+// Probe reports whether b can actually be used right now, beyond being
+// constructed: for the OS keyring, whether the secret service answers.
+func Probe(b Backend) error {
+	if p, ok := b.(interface{ probe() error }); ok {
+		return p.probe()
+	}
+	return nil
 }
 
 // osBackendName returns the platform-specific OS keyring label.

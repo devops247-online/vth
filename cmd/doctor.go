@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/devops247-online/vth/internal/store"
 	"github.com/spf13/cobra"
 )
 
@@ -28,19 +27,8 @@ func doctorCmd() *cobra.Command {
 				fmt.Fprintf(out, "storage key:     WARNING %v\n", err)
 			}
 
-			fmt.Fprintln(out, "\nbackends:")
-			for _, kind := range []string{store.KindOS, store.KindFile, store.KindPass} {
-				if b, err := store.Open(kind); err != nil {
-					fmt.Fprintf(out, "  [x] %-5s %v\n", kind, err)
-				} else {
-					fmt.Fprintf(out, "  [ok] %-5s %s\n", kind, b.Name())
-				}
-			}
-			if active, err := openBackend(); err != nil {
-				fmt.Fprintf(out, "\nactive backend (--backend=%s): ERROR %v\n", flagBackend, err)
-			} else {
-				fmt.Fprintf(out, "\nactive backend (--backend=%s): %s\n", flagBackend, active.Name())
-			}
+			fmt.Fprintln(out)
+			printBackends(out)
 			return nil
 		},
 	}

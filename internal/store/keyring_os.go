@@ -35,3 +35,14 @@ func (osKeyring) Delete(key string) error {
 func (osKeyring) List() ([]string, error) {
 	return keyring.ListUsers(service)
 }
+
+// probeKey is never stored; looking it up only checks that the keyring answers.
+const probeKey = "__vth_probe__"
+
+func (osKeyring) probe() error {
+	_, err := keyring.Get(service, probeKey)
+	if err == nil || errors.Is(err, keyring.ErrNotFound) {
+		return nil
+	}
+	return err
+}
