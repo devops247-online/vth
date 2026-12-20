@@ -56,6 +56,7 @@ vault token lookup                           # no login needed
 | `vth env` | Print `export VAULT_ADDR=… VAULT_TOKEN=…` for `eval "$(vth env)"` (prefer `exec`) |
 | `vth backends` | Available storage backends and the active one |
 | `vth doctor` | Diagnose environment, storage key and backend availability |
+| `vth completion <bash\|zsh\|fish\|powershell>` | Shell completion script (installed automatically by Homebrew) |
 | `vth version` | Print version |
 
 ## Storage backends

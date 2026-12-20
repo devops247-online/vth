@@ -13,6 +13,7 @@ class Vth < Formula
   def install
     ldflags = "-s -w -X github.com/devops247-online/vth/cmd.Version=#{version}"
     system "go", "build", *std_go_args(ldflags:)
+    generate_completions_from_executable(bin/"vth", "completion")
   end
 
   def caveats
@@ -25,6 +26,7 @@ class Vth < Formula
 
   test do
     assert_match version.to_s, shell_output("#{bin}/vth --version")
+    assert_match "#compdef vth", (zsh_completion/"_vth").read
 
     # Token-helper round trip on the encrypted-file backend (no keychain prompts).
     ENV["VTH_BACKEND"] = "file"
