@@ -1,5 +1,10 @@
 # vth — Vault Token Helper
 
+[![CI](https://github.com/devops247-online/vth/actions/workflows/ci.yml/badge.svg)](https://github.com/devops247-online/vth/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdevops247-online%2Fvth%2Fbadges%2Fcoverage.json)](https://github.com/devops247-online/vth/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/devops247-online/vth)](https://github.com/devops247-online/vth/releases)
+[![License](https://img.shields.io/github/license/devops247-online/vth)](LICENSE)
+
 `vth` is a [HashiCorp Vault token helper](https://developer.hashicorp.com/vault/docs/commands/token-helper)
 that stores **one token per `VAULT_ADDR`** in your OS keychain.
 
