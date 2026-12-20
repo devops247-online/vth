@@ -26,6 +26,7 @@ import (
 type Status struct {
 	Valid     bool
 	TTL       time.Duration
+	Expires   time.Time // zero when the token never expires
 	Renewable bool
 	Err       string
 }
@@ -66,8 +67,9 @@ func Lookup(addr, namespace, token string) Status {
 
 	var body struct {
 		Data struct {
-			TTL       json.Number `json:"ttl"`
-			Renewable bool        `json:"renewable"`
+			TTL        json.Number `json:"ttl"`
+			ExpireTime *time.Time  `json:"expire_time"`
+			Renewable  bool        `json:"renewable"`
 		} `json:"data"`
 		Errors []string `json:"errors"`
 	}
@@ -82,7 +84,11 @@ func Lookup(addr, namespace, token string) Status {
 	if err != nil {
 		return Status{Err: "bad ttl in lookup-self response: " + err.Error()}
 	}
-	return Status{Valid: true, TTL: time.Duration(secs) * time.Second, Renewable: body.Data.Renewable}
+	st := Status{Valid: true, TTL: time.Duration(secs) * time.Second, Renewable: body.Data.Renewable}
+	if body.Data.ExpireTime != nil {
+		st.Expires = body.Data.ExpireTime.UTC()
+	}
+	return st
 }
 
 // joinErrors renders Vault's error list on one line, flattening multi-error

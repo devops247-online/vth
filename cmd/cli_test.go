@@ -76,7 +76,7 @@ func TestListEmptyAndExtended(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Header.Get("X-Vault-Token") {
 		case "short":
-			_, _ = w.Write([]byte(`{"data":{"ttl":90,"renewable":true}}`))
+			_, _ = w.Write([]byte(`{"data":{"ttl":90,"expire_time":"2026-12-20T15:04:05Z","renewable":true}}`))
 		case "root":
 			_, _ = w.Write([]byte(`{"data":{"ttl":0,"renewable":false}}`))
 		default:
@@ -96,7 +96,7 @@ func TestListEmptyAndExtended(t *testing.T) {
 
 	out := run(t, "", "list", "-e")
 	for _, want := range []string{
-		srv.URL + "\tvalid  ttl=1m30s  renewable=true",
+		srv.URL + "\tvalid  ttl=1m30s  expires=2026-12-20T15:04:05Z  renewable=true",
 		srv.URL + "#root-ns\tvalid  ttl=never  renewable=false",
 		srv.URL + "#dead\tunreachable/invalid (HTTP 403: permission denied)",
 	} {

@@ -162,3 +162,24 @@ func TestLookupMalformedResponses(t *testing.T) {
 		t.Error("malformed address accepted")
 	}
 }
+
+// TestLookupExpireTime (joemiller#13): the absolute expiry is what the user
+// needs; "renewable" alone is misleading when renewals no longer extend.
+func TestLookupExpireTime(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Vault-Token") == "root" {
+			_, _ = w.Write([]byte(`{"data":{"ttl":0,"expire_time":null,"renewable":false}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"ttl":3600,"expire_time":"2026-12-20T15:04:05.123456Z","renewable":true}}`))
+	}))
+	defer srv.Close()
+
+	st := Lookup(srv.URL, "", "tok")
+	if want := time.Date(2026, 12, 20, 15, 4, 5, 123456000, time.UTC); !st.Expires.Equal(want) {
+		t.Fatalf("Expires = %v, want %v", st.Expires, want)
+	}
+	if st := Lookup(srv.URL, "", "root"); !st.Expires.IsZero() {
+		t.Fatalf("root token Expires = %v, want zero", st.Expires)
+	}
+}

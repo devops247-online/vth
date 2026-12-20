@@ -50,7 +50,11 @@ func listCmd(opts *options) *cobra.Command {
 					if st.TTL > 0 {
 						ttl = st.TTL.Round(time.Second).String()
 					}
-					fmt.Fprintf(out, "%s\tvalid  ttl=%s  renewable=%t\n", k, ttl, st.Renewable)
+					expires := ""
+					if !st.Expires.IsZero() {
+						expires = "  expires=" + st.Expires.Format(time.RFC3339)
+					}
+					fmt.Fprintf(out, "%s\tvalid  ttl=%s%s  renewable=%t\n", k, ttl, expires, st.Renewable)
 				}
 			}
 			return nil
