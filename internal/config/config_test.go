@@ -60,3 +60,33 @@ func TestWriteTokenHelper(t *testing.T) {
 		t.Fatalf("append = %q, want %q", got, want)
 	}
 }
+
+// TestWriteTokenHelperQuotesPath: the path is an HCL string, so Windows
+// backslashes must be escaped (vault rejects "C:\Users" as an illegal escape),
+// and a "$1" in the path must not be read as a regexp group on rewrite.
+func TestWriteTokenHelperQuotesPath(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "vault.hcl")
+	t.Setenv("VAULT_CONFIG_PATH", cfg)
+
+	for _, tc := range []struct{ path, line string }{
+		{`C:\Users\me\bin\vth.exe`, `token_helper = "C:\\Users\\me\\bin\\vth.exe"`},
+		{`/opt/a"b/$1/vth`, `token_helper = "/opt/a\"b/$1/vth"`},
+	} {
+		// Twice: once appending, once replacing the existing directive.
+		for i := 0; i < 2; i++ {
+			if err := WriteTokenHelper(tc.path); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.line+"\n" {
+				t.Fatalf("write %d of %q:\n got %q\nwant %q", i+1, tc.path, got, tc.line+"\n")
+			}
+		}
+		if err := os.Remove(cfg); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
