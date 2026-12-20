@@ -10,6 +10,12 @@ func TestNormalizeAddr(t *testing.T) {
 		{"http://127.0.0.1:8200/ui/", "", "http://127.0.0.1:8200"},
 		{"", "", DefaultAddr},
 		{"  https://vault:8200  ", "  ns  ", "https://vault:8200#ns"},
+		// Default ports name the same server as no port.
+		{"https://vault.example.com:443", "", "https://vault.example.com"},
+		{"http://vault.example.com:80/", "", "http://vault.example.com"},
+		{"http://vault.example.com:443", "", "http://vault.example.com:443"},
+		{"https://[::1]:443", "", "https://[::1]"},
+		{"https://[::1]:8200", "", "https://[::1]:8200"},
 	}
 	for _, c := range cases {
 		got, err := NormalizeAddr(c.addr, c.ns)
