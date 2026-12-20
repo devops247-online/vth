@@ -143,3 +143,20 @@ func TestDoctorWithoutNamespace(t *testing.T) {
 		t.Fatalf("doctor with a bad backend:\n%s", out)
 	}
 }
+
+// TestErrorPrefixOnce: Execute adds the "vth:" prefix, so backend errors must
+// not carry their own, or the user sees "vth: vth: ...".
+func TestErrorPrefixOnce(t *testing.T) {
+	useFileBackend(t)
+	t.Setenv("VAULT_ADDR", "https://vault-a:8200")
+	run(t, "tok", "store")
+	t.Setenv(store.EnvFilePassphrase, "wrong")
+
+	var out, errb bytes.Buffer
+	if code := Execute([]string{"get"}, &out, &errb); code != 1 {
+		t.Fatalf("get with a wrong passphrase: code %d", code)
+	}
+	if got := errb.String(); strings.Count(got, "vth:") != 1 || !strings.Contains(got, "wrong passphrase") {
+		t.Fatalf("stderr = %q, want one vth: prefix", got)
+	}
+}

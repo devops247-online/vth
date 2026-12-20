@@ -18,7 +18,7 @@ import (
 const service = "vth"
 
 // ErrNotFound is returned by a Backend when no token exists for a key.
-var ErrNotFound = errors.New("vth: token not found")
+var ErrNotFound = errors.New("token not found")
 
 // Backend is a minimal secret store keyed by a normalized VAULT_ADDR.
 type Backend interface {
