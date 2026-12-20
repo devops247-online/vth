@@ -19,11 +19,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SVU_VERSION: v3.4.1
+  SVU_VERSION: v3.4.4
 
 jobs:
   tag:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write  # push the tag
       actions: read    # check the CI result of the commit
