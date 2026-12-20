@@ -4,6 +4,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -45,10 +46,15 @@ func rootCmd() *cobra.Command {
 	return root
 }
 
-// Execute runs the CLI and returns a process exit code.
-func Execute() int {
-	if err := rootCmd().Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, "vth:", err)
+// Execute runs the CLI with args (os.Args[1:] in main), writing to stdout and
+// stderr, and returns the process exit code.
+func Execute(args []string, stdout, stderr io.Writer) int {
+	root := rootCmd()
+	root.SetArgs(args)
+	root.SetOut(stdout)
+	root.SetErr(stderr)
+	if err := root.Execute(); err != nil {
+		fmt.Fprintln(stderr, "vth:", err)
 		return 1
 	}
 	return 0

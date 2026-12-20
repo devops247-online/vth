@@ -36,3 +36,11 @@ func TestSplitKey(t *testing.T) {
 		t.Fatalf("SplitKey plain case = %q,%q", a, ns)
 	}
 }
+
+func TestNormalizeAddrRejectsMalformed(t *testing.T) {
+	for _, addr := range []string{"http://[::1", "vault:8200", "/just/a/path"} {
+		if _, err := NormalizeAddr(addr, ""); err == nil {
+			t.Errorf("NormalizeAddr(%q): want error", addr)
+		}
+	}
+}

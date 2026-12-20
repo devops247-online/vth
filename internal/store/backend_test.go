@@ -78,3 +78,9 @@ func TestProbeAndAutoFallback(t *testing.T) {
 		t.Fatalf("auto without passphrase = %s", b.Name())
 	}
 }
+
+func TestProbeWithoutProber(t *testing.T) {
+	if err := Probe(passBackend{}); err != nil {
+		t.Fatalf("Probe of a backend with no probe = %v, want nil", err)
+	}
+}

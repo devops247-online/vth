@@ -146,3 +146,33 @@ func TestFileBackendConcurrentSet(t *testing.T) {
 		t.Fatalf("after %d concurrent Set: %d keys survived: %v", n, len(keys), keys)
 	}
 }
+
+func TestFileBackendProbeAndWriteErrors(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "store.enc")
+	t.Setenv(EnvFilePath, path)
+	t.Setenv(EnvFilePassphrase, "right")
+	b, _ := newFileBackend()
+	if err := Probe(b); err != nil {
+		t.Fatalf("Probe of a missing store = %v, want nil", err)
+	}
+	if err := b.Set("https://a:8200", "tok"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Probe(b); err != nil {
+		t.Fatalf("Probe with the right passphrase = %v", err)
+	}
+	t.Setenv(EnvFilePassphrase, "wrong")
+	wrong, _ := newFileBackend()
+	if err := Probe(wrong); err == nil {
+		t.Fatal("Probe with a wrong passphrase: want error")
+	}
+
+	// Store path under a regular file: directory creation must fail cleanly.
+	t.Setenv(EnvFilePassphrase, "right")
+	t.Setenv(EnvFilePath, filepath.Join(path, "sub", "store.enc"))
+	bad, _ := newFileBackend()
+	if err := bad.Set("https://a:8200", "tok"); err == nil {
+		t.Fatal("Set under a file path: want error")
+	}
+}
