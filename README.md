@@ -24,6 +24,10 @@ brew install devops247-online/tap/vth
 go install github.com/devops247-online/vth@latest
 ```
 
+vth does not depend on the `vault` formula (disabled in homebrew-core after the BUSL
+license change). Install the vault CLI from HashiCorp's tap:
+`brew install hashicorp/tap/vault`.
+
 ## Setup
 
 ```sh
@@ -66,6 +70,18 @@ shows which backends actually work.
 | `os` (default) | macOS Keychain, Linux Secret Service, Windows Credential Manager | via `zalando/go-keyring`, no cgo |
 | `file` | `$VTH_FILE_PATH` (default `<config dir>/vth/store.enc`) | NaCl secretbox + scrypt; needs `VTH_FILE_PASSPHRASE`. For headless servers / CI |
 | `pass` | `pass` store under `vth/` | GPG-encrypted, git-syncable; needs the `pass` CLI |
+
+### WSL
+
+WSL usually has no running Secret Service, so the `os` backend is unavailable there
+(`vth backends` shows why). Two options:
+
+- **Windows Credential Manager** via the Windows build: point vault in WSL at `vth.exe`
+  (`token_helper = "/mnt/c/path/to/vth.exe"` in `~/.vault`). Windows processes only see
+  the variables listed in `WSLENV`, so pass the Vault ones through:
+  `export WSLENV="VAULT_ADDR/u:VAULT_NAMESPACE/u:$WSLENV"`.
+- **Encrypted file** inside WSL: set `VTH_FILE_PASSPHRASE` (and optionally
+  `VTH_FILE_PATH`); `auto` then falls back to the file backend.
 
 ### Storage key
 
