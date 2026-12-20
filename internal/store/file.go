@@ -114,14 +114,52 @@ func (f *fileBackend) save(m map[string]string) error {
 	buf = append(buf, nonce[:]...)
 	buf = append(buf, sealed...)
 
+	// A unique temp file in the same directory, synced before the atomic
+	// rename, so a crash or a concurrent writer never leaves a torn store.
+	tmp, err := os.CreateTemp(filepath.Dir(f.path), ".store-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }() // no-op once renamed
+	if _, err := tmp.Write(buf); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), f.path)
+}
+
+// update runs fn on the decrypted store under an exclusive lock held across
+// load and save, so concurrent writers (parallel `vault login`s) never lose
+// each other's tokens. fn returning an error aborts without saving.
+func (f *fileBackend) update(fn func(m map[string]string) error) error {
 	if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
 		return err
 	}
-	tmp := f.path + ".tmp"
-	if err := os.WriteFile(tmp, buf, 0o600); err != nil {
+	lf, err := os.OpenFile(f.path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, f.path)
+	defer func() { _ = lf.Close() }()
+	if err := lockFile(lf); err != nil {
+		return fmt.Errorf("vth: lock store: %w", err)
+	}
+	defer unlockFile(lf) //nolint:errcheck // released on Close anyway
+
+	m, err := f.load()
+	if err != nil {
+		return err
+	}
+	if err := fn(m); err != nil {
+		return err
+	}
+	return f.save(m)
 }
 
 func (f *fileBackend) Get(key string) (string, error) {
@@ -137,24 +175,20 @@ func (f *fileBackend) Get(key string) (string, error) {
 }
 
 func (f *fileBackend) Set(key, value string) error {
-	m, err := f.load()
-	if err != nil {
-		return err
-	}
-	m[key] = value
-	return f.save(m)
+	return f.update(func(m map[string]string) error {
+		m[key] = value
+		return nil
+	})
 }
 
 func (f *fileBackend) Delete(key string) error {
-	m, err := f.load()
-	if err != nil {
-		return err
-	}
-	if _, ok := m[key]; !ok {
-		return ErrNotFound
-	}
-	delete(m, key)
-	return f.save(m)
+	return f.update(func(m map[string]string) error {
+		if _, ok := m[key]; !ok {
+			return ErrNotFound
+		}
+		delete(m, key)
+		return nil
+	})
 }
 
 func (f *fileBackend) List() ([]string, error) {

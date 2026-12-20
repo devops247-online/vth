@@ -2,8 +2,10 @@ package store
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -104,5 +106,43 @@ func TestFileBackendWrongPassphraseAndCorrupt(t *testing.T) {
 	}
 	if _, err := b.Get("https://a:8200"); err == nil {
 		t.Fatal("truncated store: want error")
+	}
+}
+
+// TestFileBackendConcurrentSet reproduces parallel `vault login` runs in
+// several shells: every token must survive, none may fail.
+func TestFileBackendConcurrentSet(t *testing.T) {
+	t.Setenv(EnvFilePassphrase, "pw")
+	t.Setenv(EnvFilePath, filepath.Join(t.TempDir(), "store.enc"))
+
+	const n = 12
+	var wg sync.WaitGroup
+	errs := make(chan error, n)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			b, err := newFileBackend()
+			if err == nil {
+				err = b.Set(fmt.Sprintf("https://v%d:8200", i), fmt.Sprintf("tok-%d", i))
+			}
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Errorf("concurrent Set: %v", err)
+		}
+	}
+
+	b, _ := newFileBackend()
+	keys, err := b.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != n {
+		t.Fatalf("after %d concurrent Set: %d keys survived: %v", n, len(keys), keys)
 	}
 }
