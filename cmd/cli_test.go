@@ -119,7 +119,9 @@ func TestEnableWritesVaultConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	exe, _ := os.Executable()
-	if want := `token_helper = "` + helperPath(exe) + `"`; !strings.Contains(string(data), want) {
+	// The path is an HCL string: Windows backslashes are escaped.
+	quoted := strings.ReplaceAll(helperPath(exe), `\`, `\\`)
+	if want := `token_helper = "` + quoted + `"`; !strings.Contains(string(data), want) {
 		t.Fatalf("config = %q, want %q", data, want)
 	}
 	if !strings.Contains(out, cfg) {
