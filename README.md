@@ -67,9 +67,10 @@ shows which backends actually work.
 
 ### Storage key
 
-The key is the normalized `VAULT_ADDR`: scheme + lowercased host[:port], with the path and
-trailing slash dropped. When `VAULT_NAMESPACE` is set, `#<namespace>` is appended, e.g.
-`https://vault.example.com:8200#team/app`.
+The key is the normalized `VAULT_ADDR`: scheme + lowercased host[:port] (the scheme's
+default port is dropped) + the path prefix, if Vault sits behind a reverse proxy, without a
+trailing slash. When `VAULT_NAMESPACE` is set, `#<namespace>` is appended, e.g.
+`https://vault.example.com:8200#team/app` or `https://gw.example.com/vault-a`.
 
 On macOS you can inspect entries with `security find-generic-password -s vth`.
 

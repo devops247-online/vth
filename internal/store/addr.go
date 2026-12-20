@@ -3,6 +3,7 @@ package store
 import (
 	"fmt"
 	"net/url"
+	"path"
 	"strings"
 )
 
@@ -10,8 +11,8 @@ import (
 const DefaultAddr = "https://127.0.0.1:8200"
 
 // NormalizeAddr canonicalizes a VAULT_ADDR into a stable storage key: it keeps
-// scheme + lowercased host[:port] (without the scheme's default port), drops
-// any path/query/trailing slash, and
+// scheme + lowercased host[:port] (without the scheme's default port) and the
+// cleaned path prefix, drops query/fragment/trailing slash, and
 // appends "#<namespace>" when a namespace is provided. The result is both the
 // storage key and a valid address usable for a Vault lookup.
 func NormalizeAddr(addr, namespace string) (string, error) {
@@ -36,6 +37,11 @@ func NormalizeAddr(addr, namespace string) (string, error) {
 		host = strings.TrimSuffix(host, ":"+port)
 	}
 	key := scheme + "://" + host
+	// Keep a path prefix (Vault behind a reverse proxy): vault sends requests
+	// to <path>/v1/..., so https://gw/vault-a and https://gw/vault-b differ.
+	if p := path.Clean("/" + u.Path); p != "/" {
+		key += p
+	}
 	if ns := strings.Trim(strings.TrimSpace(namespace), "/"); ns != "" {
 		key += "#" + ns
 	}

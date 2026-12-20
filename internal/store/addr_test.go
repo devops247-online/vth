@@ -7,7 +7,13 @@ func TestNormalizeAddr(t *testing.T) {
 		{"https://vault.example.com:8200", "", "https://vault.example.com:8200"},
 		{"https://Vault.Example.com:8200/", "", "https://vault.example.com:8200"},
 		{"https://vault:8200", "team/app", "https://vault:8200#team/app"},
-		{"http://127.0.0.1:8200/ui/", "", "http://127.0.0.1:8200"},
+		{"http://127.0.0.1:8200/", "", "http://127.0.0.1:8200"},
+		// A path prefix (Vault behind a reverse proxy) is part of the address:
+		// vault sends requests to <addr path>/v1/..., so it must stay in the key.
+		{"https://gw.example.com/vault-a", "", "https://gw.example.com/vault-a"},
+		{"https://GW.example.com/vault-b/", "", "https://gw.example.com/vault-b"},
+		{"https://gw.example.com//vault-a/./", "", "https://gw.example.com/vault-a"},
+		{"https://gw.example.com:443/Team/Vault?x=1", "ns", "https://gw.example.com/Team/Vault#ns"},
 		{"", "", DefaultAddr},
 		{"  https://vault:8200  ", "  ns  ", "https://vault:8200#ns"},
 		// Default ports name the same server as no port.
