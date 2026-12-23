@@ -2,6 +2,7 @@
 /bin/
 /dist/
 /tmp/
+/.repowise/
 /coverage.out
 *.test
 *.prof
