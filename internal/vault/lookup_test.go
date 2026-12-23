@@ -100,9 +100,7 @@ func TestLookupHTTPSWithVaultTLSEnv(t *testing.T) {
 		_, _ = w.Write([]byte(`{"data":{"ttl":120,"renewable":true}}`))
 	}))
 	defer srv.Close()
-	for _, k := range []string{"VAULT_CACERT", "VAULT_CAPATH", "VAULT_CLIENT_CERT", "VAULT_CLIENT_KEY", "VAULT_SKIP_VERIFY", "VAULT_TLS_SERVER_NAME"} {
-		t.Setenv(k, "")
-	}
+	clearTLSEnv(t)
 
 	// Unknown CA: must fail.
 	if st := Lookup(srv.URL, "", "tok"); st.Valid {
@@ -181,5 +179,57 @@ func TestLookupExpireTime(t *testing.T) {
 	}
 	if st := Lookup(srv.URL, "", "root"); !st.Expires.IsZero() {
 		t.Fatalf("root token Expires = %v, want zero", st.Expires)
+	}
+}
+
+// TestTLSEnvCAPathAndErrors covers the VAULT_CAPATH directory and the
+// misconfigurations each TLS helper reports.
+func TestTLSEnvCAPathAndErrors(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"ttl":60,"renewable":false}}`))
+	}))
+	defer srv.Close()
+	clearTLSEnv(t)
+
+	// A CA directory may hold non-PEM files next to the certificates.
+	dir := t.TempDir()
+	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	if err := os.WriteFile(filepath.Join(dir, "ca.pem"), caPEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README"), []byte("not a cert"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VAULT_CAPATH", dir)
+	if st := Lookup(srv.URL, "", "tok"); !st.Valid {
+		t.Fatalf("https lookup with VAULT_CAPATH = %+v", st)
+	}
+	t.Setenv("VAULT_CAPATH", "")
+
+	junk := filepath.Join(dir, "README")
+	for name, tc := range map[string]struct {
+		env  map[string]string
+		want string
+	}{
+		"CACERT without PEM": {map[string]string{"VAULT_CACERT": junk}, "no PEM certificates found"},
+		"bad CAPATH pattern": {map[string]string{"VAULT_CAPATH": "["}, "VAULT_CAPATH"},
+		"invalid key pair":   {map[string]string{"VAULT_CLIENT_CERT": junk, "VAULT_CLIENT_KEY": junk}, "client certificate"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			if st := Lookup(srv.URL, "", "tok"); st.Valid || !strings.Contains(st.Err, tc.want) {
+				t.Fatalf("Err = %q, want it to contain %q", st.Err, tc.want)
+			}
+		})
+	}
+}
+
+// clearTLSEnv unsets every VAULT_* TLS variable for the test.
+func clearTLSEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"VAULT_CACERT", "VAULT_CAPATH", "VAULT_CLIENT_CERT", "VAULT_CLIENT_KEY", "VAULT_SKIP_VERIFY", "VAULT_TLS_SERVER_NAME"} {
+		t.Setenv(k, "")
 	}
 }
