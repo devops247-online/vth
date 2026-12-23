@@ -32,30 +32,10 @@ func listCmd(opts *options) *cobra.Command {
 				return nil
 			}
 			for _, k := range keys {
-				if !extended {
+				if extended {
+					fmt.Fprintln(out, extendedLine(b, k))
+				} else {
 					fmt.Fprintln(out, k)
-					continue
-				}
-				tok, err := b.Get(k)
-				if err != nil {
-					fmt.Fprintf(out, "%s\t(error: %v)\n", k, err)
-					continue
-				}
-				addr, ns := store.SplitKey(k)
-				st := vault.Lookup(addr, ns, tok)
-				switch {
-				case st.Err != "":
-					fmt.Fprintf(out, "%s\tunreachable/invalid (%s)\n", k, st.Err)
-				default:
-					ttl := "never"
-					if st.TTL > 0 {
-						ttl = st.TTL.Round(time.Second).String()
-					}
-					expires := ""
-					if !st.Expires.IsZero() {
-						expires = "  expires=" + st.Expires.Format(time.RFC3339)
-					}
-					fmt.Fprintf(out, "%s\tvalid  ttl=%s%s  renewable=%t\n", k, ttl, expires, st.Renewable)
 				}
 			}
 			return nil
@@ -63,4 +43,27 @@ func listCmd(opts *options) *cobra.Command {
 	}
 	c.Flags().BoolVarP(&extended, "extended", "e", false, "look up each token's TTL/expiry in Vault")
 	return c
+}
+
+// extendedLine describes one stored token for `list -e`: whether Vault accepts
+// it, its TTL, absolute expiry and renewability, or why it could not be checked.
+func extendedLine(b store.Backend, key string) string {
+	tok, err := b.Get(key)
+	if err != nil {
+		return fmt.Sprintf("%s\t(error: %v)", key, err)
+	}
+	addr, ns := store.SplitKey(key)
+	st := vault.Lookup(addr, ns, tok)
+	if st.Err != "" {
+		return fmt.Sprintf("%s\tunreachable/invalid (%s)", key, st.Err)
+	}
+	ttl := "never"
+	if st.TTL > 0 {
+		ttl = st.TTL.Round(time.Second).String()
+	}
+	expires := ""
+	if !st.Expires.IsZero() {
+		expires = "  expires=" + st.Expires.Format(time.RFC3339)
+	}
+	return fmt.Sprintf("%s\tvalid  ttl=%s%s  renewable=%t", key, ttl, expires, st.Renewable)
 }
