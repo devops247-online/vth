@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/devops247-online/vth/internal/store"
@@ -31,12 +32,12 @@ func listCmd(opts *options) *cobra.Command {
 				fmt.Fprintln(cmd.ErrOrStderr(), "no stored tokens")
 				return nil
 			}
-			for _, k := range keys {
-				if extended {
-					fmt.Fprintln(out, extendedLine(b, k))
-				} else {
-					fmt.Fprintln(out, k)
-				}
+			lines := keys
+			if extended {
+				lines = extendedLines(b, keys)
+			}
+			for _, l := range lines {
+				fmt.Fprintln(out, l)
 			}
 			return nil
 		},
@@ -45,15 +46,37 @@ func listCmd(opts *options) *cobra.Command {
 	return c
 }
 
-// extendedLine describes one stored token for `list -e`: whether Vault accepts
-// it, its TTL, absolute expiry and renewability, or why it could not be checked.
-func extendedLine(b store.Backend, key string) string {
-	tok, err := b.Get(key)
-	if err != nil {
-		return fmt.Sprintf("%s\t(error: %v)", key, err)
+// maxParallelLookups bounds how many Vault servers `list -e` queries at once.
+const maxParallelLookups = 8
+
+// extendedLines describes each stored token for `list -e`, in the order of
+// keys. Tokens are read one by one (backends need not be concurrency-safe),
+// then the Vault lookups run in parallel, so slow or unreachable servers cost
+// one timeout instead of one each.
+func extendedLines(b store.Backend, keys []string) []string {
+	lines := make([]string, len(keys))
+	sem := make(chan struct{}, maxParallelLookups)
+	var wg sync.WaitGroup
+	for i, key := range keys {
+		tok, err := b.Get(key)
+		if err != nil {
+			lines[i] = fmt.Sprintf("%s\t(error: %v)", key, err)
+			continue
+		}
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			addr, ns := store.SplitKey(key)
+			lines[i] = statusLine(key, vault.Lookup(addr, ns, tok))
+		})
 	}
-	addr, ns := store.SplitKey(key)
-	st := vault.Lookup(addr, ns, tok)
+	wg.Wait()
+	return lines
+}
+
+// statusLine formats one lookup result: validity, TTL, absolute expiry and
+// renewability, or why the token could not be checked.
+func statusLine(key string, st vault.Status) string {
 	if st.Err != "" {
 		return fmt.Sprintf("%s\tunreachable/invalid (%s)", key, st.Err)
 	}
